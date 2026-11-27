@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Repo Ready · Git 仓库接入体检</title>
+<link rel="stylesheet" href="/static/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231e3a8a'/><path d='M28 34h44M28 50h30M28 66h38' stroke='%23fff' stroke-width='9' stroke-linecap='round'/></svg>" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <span class="logo">
+        <svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#1e3a8a"/>
+          <path d="M28 34h44M28 50h30M28 66h38" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <div>
+        <h1>Repo Ready</h1>
+        <p>Git 仓库接入体检 · 给一个链接，还一份可执行的交接结论</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill pill-ghost" id="rules-version">规则 v1.0.0</span>
+      <a class="pill pill-ghost" href="https://github.com" target="_blank" rel="noreferrer">支持 GitHub / GitLab / Gitee</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 输入区 -->
+  <section class="card input-card" id="input-card">
+    <form id="scan-form" autocomplete="off">
+      <label class="field-label" for="repo-url">公开仓库地址</label>
+      <div class="input-row">
+        <input id="repo-url" name="url" type="text" spellcheck="false"
+               placeholder="https://github.com/owner/repo" />
+        <button type="submit" id="scan-btn">开始体检</button>
+      </div>
+      <div class="samples">
+        <span class="samples-label">试试：</span>
+        <button type="button" class="chip" data-url="https://github.com/pallets/flask">pallets/flask</button>
+        <button type="button" class="chip" data-url="https://github.com/vuejs/core">vuejs/core</button>
+        <button type="button" class="chip" data-url="https://github.com/gin-gonic/gin">gin-gonic/gin</button>
+        <button type="button" class="chip" data-url="https://github.com/octocat/Hello-World">octocat/Hello-World</button>
+      </div>
+    </form>
+    <p class="hint">
+      不调用 GitHub 逐文件 API（未认证 60 次/小时必超），改用仓库快照直取；
+      内容扫描在服务端本地完成，密钥类命中<strong>只落脱敏结果</strong>，不会回传明文。
+    </p>
+  </section>
+
+  <!-- 能力说明 -->
+  <div class="intro-grid" id="intro-grid">
+    <div class="intro-card">
+      <h4>四类硬性检查</h4>
+      <p>README / 依赖清单 / 启动脚本完整度、Windows 专用脚本、硬编码绝对路径、密钥与 <code>.env</code> 入库。</p>
+    </div>
+    <div class="intro-card">
+      <h4>五维就绪度评分</h4>
+      <p>文档 · 依赖 · 启动 · 可移植 · 安全，各 20 分。每个扣分都能回指到<strong>规则 id + 文件:行号</strong>，没有黑箱。</p>
+    </div>
+    <div class="intro-card">
+      <h4>可交接的结论</h4>
+      <p>风险清单按严重度排序，报告头固定写入基准 commit 与规则版本，支持 Markdown / JSON 导出与按 commit 比对。</p>
+    </div>
+  </div>
+
+  <div class="intro-foot">
+    <span>零第三方依赖</span><i>·</i>
+    <span>离线可运行</span><i>·</i>
+    <span>凭据只出脱敏结果</span><i>·</i>
+    <span>文档 / 示例内的命中单独归类，不计分</span>
+  </div>
+
+  <!-- 进度区 -->
+  <section class="card progress-card hidden" id="progress-card">
+    <div class="progress-head">
+      <div class="spinner" id="spinner"></div>
+      <div>
+        <div class="progress-title" id="progress-title">正在体检…</div>
+        <div class="progress-detail" id="progress-detail"></div>
+      </div>
+      <div class="progress-pct" id="progress-pct">0%</div>
+    </div>
+    <div class="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+    <ul class="stage-list" id="stage-list"></ul>
+  </section>
+
+  <!-- 错误区 -->
+  <section class="card error-card hidden" id="error-card">
+    <h3>体检未能完成</h3>
+    <p id="error-message"></p>
+    <p class="hint">常见原因：仓库私有 / 分支名错误 / 网络无法访问 codeload / 仓库体积超过 120MB 上限。</p>
+  </section>
+
+  <!-- 结果区 -->
+  <section id="result" class="hidden">
+
+    <!-- 仓库概要 -->
+    <section class="card repo-card">
+      <div class="repo-main">
+        <h2 id="repo-name">—</h2>
+        <p id="repo-desc" class="repo-desc"></p>
+        <div class="repo-tags" id="repo-tags"></div>
+      </div>
+      <div class="repo-side">
+        <div class="side-item"><span>获取方式</span><b id="repo-mode">—</b></div>
+        <div class="side-item"><span>基准 commit</span><b id="repo-commit" class="mono">—</b></div>
+        <div class="side-item"><span>扫描规模</span><b id="repo-scale">—</b></div>
+        <div class="side-item"><span>耗时</span><b id="repo-duration">—</b></div>
+      </div>
+    </section>
+
+    <!-- 评分 -->
+    <section class="card score-card">
+      <div class="score-left">
+        <div class="gauge">
+          <svg viewBox="0 0 200 200" width="200" height="200">
+            <circle cx="100" cy="100" r="86" class="gauge-track"/>
+            <circle cx="100" cy="100" r="86" class="gauge-fill" id="gauge-fill"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-score" id="score-value">0</div>
+            <div class="gauge-label">/ 100 · 接入就绪度</div>
+          </div>
+        </div>
+        <div class="grade-line">
+          <span class="grade-badge" id="grade-badge">—</span>
+          <span class="grade-label" id="grade-label"></span>
+        </div>
+      </div>
+      <div class="score-right">
+        <p class="headline" id="score-headline"></p>
+        <div class="dims" id="dims"></div>
+        <div class="score-foot" id="score-foot"></div>
+      </div>
+    </section>
+
+    <!-- 四类检查 -->
+    <h3 class="section-title">检查项</h3>
+    <div class="checks" id="checks"></div>
+
+    <!-- 风险清单 -->
+    <h3 class="section-title">主要风险清单 <span class="title-note" id="risk-note"></span></h3>
+    <section class="card table-card">
+      <table class="risk-table">
+        <thead>
+          <tr><th style="width:76px">级别</th><th>问题</th><th style="width:230px">位置</th><th>证据（已脱敏）</th></tr>
+        </thead>
+        <tbody id="risk-body"></tbody>
+      </table>
+      <p class="empty-note hidden" id="risk-empty">未发现需要计入评分的风险项。</p>
+    </section>
+
+    <!-- AI 建议 -->
+    <h3 class="section-title">接入建议 <span class="title-note" id="ai-note"></span></h3>
+    <section class="card advice-card">
+      <div class="advice-body" id="advice-body"></div>
+    </section>
+
+    <!-- 提示级命中 -->
+    <section class="card hints-card">
+      <details id="hints-details">
+        <summary>
+          <span id="hints-title">提示级命中</span>
+          <span class="summary-hint">文档 / 示例 / 测试目录内的命中不计分</span>
+        </summary>
+        <ul class="hint-list" id="hint-list"></ul>
+      </details>
+    </section>
+
+    <!-- 导出 -->
+    <section class="card export-card">
+      <div>
+        <h4>导出报告</h4>
+        <p class="hint">报告头部会写入基准 commit 与规则版本，便于后续按 commit 比对增量。</p>
+      </div>
+      <div class="export-actions">
+        <button class="ghost" id="export-md">下载 Markdown</button>
+        <button class="ghost" id="export-json">下载 JSON</button>
+        <button class="ghost" id="rescan">再扫一个</button>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="foot-stats"></span>
+    </footer>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
