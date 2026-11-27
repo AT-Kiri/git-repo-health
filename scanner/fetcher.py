@@ -139,6 +139,27 @@ def _archive_url(info: dict, branch: str) -> str:
 
 
 def download_archive(info: dict, branch: str, workdir: str, progress=None) -> str:
+    """下载带重试：网络抖动不该直接让整次体检失败。
+
+    404 是确定性错误（分支不存在 / 仓库私有），重试无意义，立刻上抛走降级。
+    """
+    last: FetchError | None = None
+    for attempt in range(3):
+        try:
+            return _download_once(info, branch, workdir, progress)
+        except FetchError as exc:
+            last = exc
+            if "404" in str(exc):
+                raise
+            if attempt < 2:
+                if progress:
+                    progress("download", f"下载失败，第 {attempt + 1} 次重试", str(exc))
+                time.sleep(0.8 * (attempt + 1))
+    assert last is not None
+    raise last
+
+
+def _download_once(info: dict, branch: str, workdir: str, progress=None) -> str:
     url = _archive_url(info, branch)
     if progress:
         progress("download", f"下载快照 {branch}", url)
