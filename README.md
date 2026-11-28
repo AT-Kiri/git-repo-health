@@ -215,4 +215,4 @@ python tests/selftest.py
 
 ## 九、AI 使用说明
 
-见 [AI_USAGE.md](AI_USAGE.md)：用了哪些 AI 工具、如何验证其输出，以及 3 条「AI 答错被发现」的真实记录。
+见 [AI_USAGE.md](AI_USAGE.md)：怎么和 AI 分工、怎么验证它的输出、5 条「AI 答错被发现」的具体记录，以及我自己没把握的部分。
